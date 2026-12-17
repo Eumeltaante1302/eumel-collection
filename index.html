@@ -1,0 +1,653 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eumelbande Sammelalbum</title>
+
+<style>
+
+:root {
+    --gold: #f5ce75;
+    --purple: #c38aff;
+    --dark: #10091e;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Arial, sans-serif;
+    color: #ffffff;
+    background:
+        radial-gradient(ellipse at top, #48236a, transparent 65%),
+        linear-gradient(135deg, #10091e, #211033, #10091e);
+    text-align: center;
+}
+
+.stars {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: -1;
+}
+
+.star {
+    position: absolute;
+    color: #f5ce75;
+    animation: twinkle 3s infinite alternate;
+}
+
+header {
+    padding: 45px 15px 25px;
+}
+
+h1 {
+    font-family: Georgia, serif;
+    font-size: clamp(30px, 6vw, 58px);
+    color: var(--gold);
+    letter-spacing: 5px;
+    text-shadow: 0 0 25px #e9b64d55;
+    margin: 0;
+}
+
+.subtitle {
+    color: #dfc7ec;
+    letter-spacing: 2px;
+}
+
+.ornament {
+    color: var(--gold);
+    font-size: 24px;
+    margin: 15px;
+}
+
+nav {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 30px;
+}
+
+button {
+    background: #29143e;
+    color: var(--gold);
+    border: 1px solid #b98c46;
+    border-radius: 25px;
+    padding: 12px 22px;
+    cursor: pointer;
+    font-size: 15px;
+    transition: .25s;
+}
+
+button:hover,
+button.active {
+    background: var(--gold);
+    color: #211033;
+    box-shadow: 0 0 15px #f5ce7555;
+}
+
+button:disabled {
+    opacity: .35;
+    cursor: default;
+}
+
+.album {
+    width: min(94%, 1050px);
+    margin: 0 auto 40px;
+    padding: 35px 20px;
+    background: linear-gradient(145deg, #26143e, #160d27);
+    border: 2px solid #b98c46;
+    border-radius: 25px;
+    box-shadow:
+        0 0 40px #00000066,
+        inset 0 0 45px #a970df15;
+}
+
+.profile {
+    color: var(--gold);
+    font-family: Georgia, serif;
+    font-size: 25px;
+}
+
+.search {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 25px 0;
+}
+
+input {
+    background: #10091e;
+    color: white;
+    border: 1px solid #967144;
+    border-radius: 25px;
+    padding: 12px 18px;
+    width: min(100%, 300px);
+    font-size: 15px;
+}
+
+.progress {
+    max-width: 500px;
+    margin: 25px auto;
+}
+
+.progress-track {
+    background: #0e0818;
+    height: 12px;
+    border-radius: 20px;
+    overflow: hidden;
+    border: 1px solid #795b39;
+}
+
+.progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #a87328, #ffe5a0);
+    border-radius: 20px;
+    transition: width .6s;
+}
+
+.edition {
+    margin: 35px 0 25px;
+    color: var(--gold);
+    font-family: Georgia, serif;
+    font-size: 28px;
+}
+
+.collection {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 30px 18px;
+    justify-items: center;
+}
+
+.sticker {
+    width: 100%;
+    max-width: 220px;
+}
+
+.circle {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle, #4b2a65, #160d27);
+    border: 3px solid var(--rarity);
+    box-shadow:
+        0 0 18px color-mix(in srgb, var(--rarity) 35%, transparent),
+        inset 0 0 20px #00000055;
+}
+
+.circle img {
+    width: 88%;
+    height: 88%;
+    object-fit: contain;
+    filter: drop-shadow(0 5px 8px #00000088);
+}
+
+.circle.locked {
+    border: 2px dashed #756583;
+    background: #1b1229;
+    box-shadow: none;
+}
+
+.question {
+    font-family: Georgia, serif;
+    font-size: 65px;
+    color: #79688b;
+}
+
+.galactic {
+    border-color: #e48aff;
+    animation: galaxyGlow 3s infinite alternate;
+}
+
+.amount {
+    position: absolute;
+    right: 0;
+    bottom: 5px;
+    min-width: 35px;
+    padding: 8px;
+    border-radius: 50%;
+    background: #10091e;
+    border: 2px solid var(--rarity);
+    font-weight: bold;
+}
+
+.number {
+    color: #aa96bb;
+    font-size: 12px;
+    margin-top: 13px;
+    letter-spacing: 2px;
+}
+
+.figure-name {
+    color: var(--gold);
+    font-weight: bold;
+    font-size: 16px;
+    margin: 6px 0;
+}
+
+.rarity {
+    color: var(--rarity);
+    font-size: 13px;
+    letter-spacing: 1px;
+}
+
+.pages {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    margin: 40px 0 20px;
+    color: var(--gold);
+}
+
+.statistics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+    border-top: 1px solid #795b39;
+    padding-top: 25px;
+}
+
+.stat-value {
+    font-size: 30px;
+    font-weight: bold;
+    color: var(--gold);
+}
+
+.stat-label {
+    color: #bda9ce;
+    font-size: 13px;
+    margin-top: 5px;
+}
+
+.notice {
+    color: #c4b1d5;
+    font-size: 13px;
+    line-height: 1.6;
+    margin: 25px auto 0;
+}
+
+footer {
+    color: #a68eb9;
+    padding: 15px 15px 35px;
+    font-size: 13px;
+}
+
+@keyframes twinkle {
+    from { opacity: .15; }
+    to { opacity: .9; }
+}
+
+@keyframes galaxyGlow {
+    from {
+        box-shadow: 0 0 12px #9d4dff;
+        border-color: #e48aff;
+    }
+    to {
+        box-shadow: 0 0 28px #538aff;
+        border-color: #79baff;
+    }
+}
+
+@media (max-width: 500px) {
+    .collection {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .album {
+        padding: 25px 12px;
+    }
+
+    h1 {
+        letter-spacing: 2px;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="stars" id="stars"></div>
+
+<header>
+    <div class="ornament">✦ ───── ✦ ───── ✦</div>
+
+    <h1>EUMEL COLLECTION</h1>
+
+    <p class="subtitle">
+        Das offizielle Sammelalbum der Eumelbande
+    </p>
+
+    <div class="ornament">✦</div>
+</header>
+
+<nav>
+    <button id="albumButton" class="active"
+        onclick="showAlbum()">
+        Sammelalbum
+    </button>
+
+    <button id="rankingButton"
+        onclick="showRanking()">
+        Rangliste
+    </button>
+</nav>
+
+<main class="album" id="album">
+
+    <div class="profile" id="profile">
+        Sammelalbum von Taante1302
+    </div>
+
+    <div class="search">
+        <input id="username"
+            placeholder="Twitch-Benutzername">
+        <button onclick="searchViewer()">
+            Sammlung suchen
+        </button>
+    </div>
+
+    <div class="progress">
+        <p id="progressText"></p>
+        <div class="progress-track">
+            <div class="progress-fill"
+                id="progressFill"></div>
+        </div>
+    </div>
+
+    <h2 class="edition" id="editionTitle"></h2>
+
+    <div class="collection" id="collection"></div>
+
+    <div class="pages">
+        <button id="previous"
+            onclick="changePage(-1)">❮</button>
+
+        <span id="pageNumber"></span>
+
+        <button id="next"
+            onclick="changePage(1)">❯</button>
+    </div>
+
+    <div class="statistics">
+
+        <div>
+            <div class="stat-value" id="total">0</div>
+            <div class="stat-label">Gesammelt</div>
+        </div>
+
+        <div>
+            <div class="stat-value" id="unique">0</div>
+            <div class="stat-label">Einzigartig</div>
+        </div>
+
+        <div>
+            <div class="stat-value" id="duplicates">0</div>
+            <div class="stat-label">Doppelte</div>
+        </div>
+
+    </div>
+
+    <p class="notice">
+        Designvorschau mit Beispieldaten.
+        Die echten Sammlungen werden nach der
+        Datenbankanbindung angezeigt.
+    </p>
+
+</main>
+
+<section class="album" id="ranking" hidden>
+    <h2 class="edition">Sammler-Rangliste</h2>
+
+    <p>Die Rangliste wird nach der Verbindung
+       mit der Datenbank freigeschaltet.</p>
+</section>
+
+<footer>
+    ✦ Eumelbande · Eumel Collection ✦
+</footer>
+
+<script>
+
+const editions = [
+    {
+        title: "Edition 001 – Original Collection",
+        figures: [
+            {
+                id: "001",
+                name: "Fußball-Eumel",
+                rarity: "Episch",
+                color: "#c38aff",
+                image: "Fussball-Eumel.png",
+                emoji: "⚽"
+            },
+            {
+                id: "002",
+                name: "Katzen-Eumel",
+                rarity: "Episch",
+                color: "#c38aff",
+                image: "Katzen-Eumel.png",
+                emoji: "🐱"
+            },
+            {
+                id: "003",
+                name: "Fisch-Eumel",
+                rarity: "Legendär",
+                color: "#ffd15a",
+                image: "Fisch-Eumel.png",
+                emoji: "🐟"
+            },
+            {
+                id: "004",
+                name: "Prinzessinnen-Eumel",
+                rarity: "Legendär",
+                color: "#ffd15a",
+                image: "Prinzessinnen-Eumel.png",
+                emoji: "👑"
+            },
+            {
+                id: "005",
+                name: "Pinguin-Eumel",
+                rarity: "Galaktisch",
+                color: "#e48aff",
+                image: "Pinguin-Eumel.png",
+                emoji: "🐧"
+            }
+        ]
+    }
+];
+
+const demoCollection = {
+    "001": 2,
+    "002": 1,
+    "003": 0,
+    "004": 1,
+    "005": 0
+};
+
+let currentPage = 0;
+
+const el = id => document.getElementById(id);
+
+function renderAlbum() {
+
+    const edition = editions[currentPage];
+
+    el("editionTitle").textContent = edition.title;
+
+    el("collection").innerHTML = "";
+
+    edition.figures.forEach(figure => {
+
+        const count = demoCollection[figure.id] || 0;
+
+        const sticker = document.createElement("div");
+
+        sticker.className = "sticker";
+
+        sticker.style.setProperty(
+            "--rarity", figure.color
+        );
+
+        const circle = document.createElement("div");
+
+        circle.className = "circle";
+
+        if (count > 0) {
+
+            if (figure.rarity === "Galaktisch") {
+                circle.classList.add("galactic");
+            }
+
+            const img = document.createElement("img");
+
+            img.src = figure.image;
+            img.alt = figure.name;
+
+            img.onerror = () => {
+                const placeholder =
+                    document.createElement("span");
+
+                placeholder.style.fontSize = "65px";
+                placeholder.textContent = figure.emoji;
+
+                img.replaceWith(placeholder);
+            };
+
+            circle.appendChild(img);
+
+            const amount = document.createElement("span");
+
+            amount.className = "amount";
+            amount.textContent = count + "×";
+
+            circle.appendChild(amount);
+
+        } else {
+
+            circle.classList.add("locked");
+
+            const question = document.createElement("span");
+
+            question.className = "question";
+            question.textContent = "?";
+
+            circle.appendChild(question);
+        }
+
+        sticker.appendChild(circle);
+
+        sticker.insertAdjacentHTML("beforeend", `
+            <div class="number">NR. ${figure.id}</div>
+            <div class="figure-name">${figure.name}</div>
+            <div class="rarity">${figure.rarity}</div>
+        `);
+
+        el("collection").appendChild(sticker);
+
+    });
+
+    const allFigures = editions.flatMap(e => e.figures);
+
+    const unique = allFigures.filter(
+        f => (demoCollection[f.id] || 0) > 0
+    ).length;
+
+    const total = allFigures.reduce(
+        (sum, f) => sum + (demoCollection[f.id] || 0), 0
+    );
+
+    const editionUnique = edition.figures.filter(
+        f => (demoCollection[f.id] || 0) > 0
+    ).length;
+
+    const percent = Math.round(
+        editionUnique / edition.figures.length * 100
+    );
+
+    el("progressText").textContent =
+        editionUnique + " von " +
+        edition.figures.length +
+        " Eumels entdeckt · " + percent + "%";
+
+    el("progressFill").style.width = percent + "%";
+
+    el("total").textContent = total;
+    el("unique").textContent = unique;
+    el("duplicates").textContent = total - unique;
+
+    el("pageNumber").textContent =
+        "Seite " + (currentPage + 1) +
+        " von " + editions.length;
+
+    el("previous").disabled = currentPage === 0;
+
+    el("next").disabled =
+        currentPage === editions.length - 1;
+}
+
+function changePage(direction) {
+
+    const nextPage = currentPage + direction;
+
+    if (nextPage >= 0 && nextPage < editions.length) {
+        currentPage = nextPage;
+        renderAlbum();
+    }
+}
+
+function searchViewer() {
+    alert(
+        "Die Zuschauersuche wird mit der Datenbank aktiviert."
+    );
+}
+
+function showAlbum() {
+    el("album").hidden = false;
+    el("ranking").hidden = true;
+    el("albumButton").classList.add("active");
+    el("rankingButton").classList.remove("active");
+}
+
+function showRanking() {
+    el("album").hidden = true;
+    el("ranking").hidden = false;
+    el("rankingButton").classList.add("active");
+    el("albumButton").classList.remove("active");
+}
+
+for (let i = 0; i < 80; i++) {
+
+    const star = document.createElement("span");
+
+    star.className = "star";
+    star.textContent = "✦";
+    star.style.left = Math.random() * 100 + "%";
+    star.style.top = Math.random() * 100 + "%";
+    star.style.fontSize = 5 + Math.random() * 12 + "px";
+    star.style.animationDelay = Math.random() * 3 + "s";
+
+    el("stars").appendChild(star);
+}
+
+renderAlbum();
+
+</script>
+
+</body>
+</html>
