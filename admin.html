@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eumel-Verwaltung</title>
+<style>
+:root{color-scheme:dark;--bg:#10091e;--panel:#211432;--gold:#f5ce75;--muted:#c5b4d7;--line:#6c5145;--epic:#c38aff;--legend:#ffd15a;--galactic:#e48aff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;color:#fff;font:15px/1.5 Arial,sans-serif;background:radial-gradient(ellipse at top,#40235e 0%,transparent 55%),var(--bg)}[hidden]{display:none!important}
+header{max-width:1220px;margin:auto;padding:32px 24px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #684b38}h1,h2{color:var(--gold);font-family:Georgia,serif;margin:0}h1{font-size:clamp(26px,4vw,36px)}h2{font-size:24px}a{color:var(--gold)}.eyebrow{font-size:13px;font-weight:bold;color:var(--muted);margin:0 0 3px}main{max-width:1220px;margin:auto;padding:25px 24px 50px}.panel{padding:24px;background:linear-gradient(145deg,#211432,#171026);border:1px solid var(--line);border-radius:16px}.login{max-width:450px;margin:55px auto}.label{display:block;color:var(--muted);font-size:13px;font-weight:bold;margin:13px 0 6px}input,select{width:100%;border:1px solid #765d85;background:#100b1a;border-radius:9px;padding:12px;color:#fff;font:inherit;min-width:0}input:focus,select:focus{outline:2px solid var(--gold);outline-offset:1px}button{border:1px solid #a87d45;background:#2c1a42;color:var(--gold);padding:10px 15px;border-radius:9px;cursor:pointer;font:inherit;font-weight:bold}button.primary{color:#211432;background:var(--gold);border-color:var(--gold)}button:disabled{opacity:.5;cursor:default}button:hover:not(:disabled){filter:brightness(1.15)}.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between}.status{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--muted);margin:14px 0 0;min-height:1.5em}.status.error{color:#ffb5b5}.status.ok{color:#b6edc2}.layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(290px,1fr);gap:20px;align-items:start}.left,.right{display:grid;gap:18px}.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 18px}.metric{border:1px solid #573c69;background:#1a102a;border-radius:12px;padding:16px}.metric strong{display:block;color:var(--gold);font-size:26px}.metric small{color:var(--muted)}.filters{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:15px 0}.filters select{flex:1;min-width:160px}.figures{display:grid;gap:9px}.figure{display:grid;grid-template-columns:58px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;width:100%;border-color:#523961;background:#1b112a;border-radius:10px;padding:10px}.figure.selected{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold)}.figure img,.preview{width:58px;height:58px;object-fit:contain;background:#332046;border-radius:50%;border:1px solid #765d85}.figure small{display:block;color:var(--muted);font-weight:normal}.figure strong{display:block;overflow-wrap:anywhere}.rarity{font-size:12px;font-weight:bold}.chance{color:var(--gold);text-align:right;font-size:15px}.pill{font-size:12px;color:var(--muted)}.preview{width:110px;height:110px;display:block;margin:10px auto}.checks{margin-top:16px;display:grid;gap:10px}.check{display:flex;align-items:center;gap:10px;cursor:pointer}.check input{width:18px;height:18px;accent-color:var(--gold)}.hint{font-size:13px;color:var(--muted);margin:8px 0}.buttons{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}.new-edition{margin:12px 0;display:grid;grid-template-columns:1fr auto;gap:8px}.danger-text{color:#f3b4a1;font-size:13px}.empty{color:var(--muted);padding:18px;text-align:center;border:1px dashed #765d85;border-radius:8px}.save-row{display:flex;justify-content:flex-end;margin-top:15px}.login button{width:100%;margin-top:18px}.edit-title{display:flex;align-items:center;justify-content:space-between;gap:10px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.summary{grid-template-columns:repeat(3,1fr)}main{padding:16px}.panel{padding:18px}.metric{padding:12px}.metric strong{font-size:21px}}
+</style>
+</head>
+<body>
+<header><div><h1>Eumel-Verwaltung</h1></div><div class="row"><a href="./index.html">Zum Sammelalbum</a><button id="logout" hidden>Abmelden</button></div></header>
+<main>
+<section class="panel login" id="loginPanel">
+<h2>Anmelden</h2>
+<p class="hint">Nur für freigeschaltete Admin-Konten.</p>
+<form id="loginForm">
+<label class="label" for="email">E-Mail-Adresse</label><input id="email" type="email" autocomplete="username" required>
+<label class="label" for="password">Passwort</label><input id="password" type="password" autocomplete="current-password" required>
+<button class="primary" type="submit" id="loginButton">Anmelden</button></form>
+<p class="status" id="loginStatus" role="status"></p>
+</section>
+<section id="dashboard" hidden>
+<div class="summary"><div class="metric"><strong id="editionCount">0</strong><small>Editionen</small></div><div class="metric"><strong id="figureCount">0</strong><small>Eumels</small></div><div class="metric"><strong id="activeCount">0</strong><small>In der Ziehung</small></div></div>
+<div class="layout">
+<div class="left">
+<section class="panel"><div class="row"><h2>Eumels</h2><button class="primary" id="newFigure">+ Neuer Eumel</button></div>
+<div class="filters"><select id="editionFilter" aria-label="Edition filtern"></select><button id="refresh" type="button">Aktualisieren</button></div>
+<div class="figures" id="figureList"></div></section>
+<section class="panel"><div class="row"><h2>Editionen</h2></div>
+<form id="editionForm"><label for="editionName" class="label">Neue Edition</label><div class="new-edition"><input id="editionName" maxlength="100" placeholder="z. B. Weltraum Collection" required><button>Erstellen</button></div></form>
+<div id="editionList"></div>
+<p class="hint">Eine Edition erscheint im Sammelalbum, sobald du die erste Figur veröffentlichst.</p></section>
+</div>
+<div class="right">
+<section class="panel" id="editPanel">
+<div class="edit-title"><h2 id="editorTitle">Neuer Eumel</h2><small id="editorId" class="pill"></small></div>
+<form id="figureForm">
+<label class="label" for="name">Name</label><input id="name" maxlength="100" placeholder="z. B. Weltraum-Eumel" required>
+<label class="label" for="edition">Edition</label><select id="edition" required></select>
+<label class="label" for="rarity">Seltenheit</label><select id="rarity"><option>Episch</option><option>Legendär</option><option>Galaktisch</option></select>
+<label class="label" for="weight">Ziehungsgewicht</label><input id="weight" type="number" min="0" max="10000" step="any" value="10" required>
+<p class="hint" id="effective">Tatsächliche Ziehungswahrscheinlichkeit: —</p>
+<label class="label" for="file">Figurenbild</label><input id="file" type="file" accept="image/png,image/webp,image/jpeg">
+<img id="preview" class="preview" alt="Bildvorschau" hidden>
+<p class="hint">PNG, WebP oder JPG · max. 8 MB. Transparente Grafiken eignen sich am besten.</p>
+<div class="checks"><label class="check"><input id="published" type="checkbox">Im Sammelalbum veröffentlichen</label><label class="check"><input id="active" type="checkbox">Für Ziehungen freigeben</label></div>
+<p class="hint">Entwürfe sind für Zuschauer unsichtbar. Bereits veröffentlichte Eumels bleiben im Album, auch wenn sie nicht mehr gezogen werden können.</p>
+<div class="buttons"><button class="primary" type="submit" id="save">Eumel speichern</button><button type="button" id="reset">Neu beginnen</button></div>
+<p id="editStatus" class="status" role="status"></p>
+</form>
+</section>
+<section class="panel">
+<h2>Ziehungswahrscheinlichkeit</h2><p class="hint">Alle freigegebenen Eumels sind im selben Ziehungspool. Das Gewicht bestimmt den Anteil am Gesamtgewicht. Die fünf ursprünglichen Eumels haben zusammen ein Gewicht von 100. Wenn du eine weitere Figur freigibst, berechnen sich alle tatsächlichen Prozentwerte neu.</p>
+<p class="danger-text">Deaktivierte Figuren bleiben erhalten, können aber vorübergehend nicht gezogen werden.</p>
+</section>
+</div>
+</div>
+<p id="dashboardStatus" class="status" role="status"></p>
+</section>
+</main>
+<script>
+"use strict";
+const BASE="https://yiujornnzvnwqghgltjr.supabase.co", KEY="sb_publishable_OD3pk4TntVB8xy5Z7kjJxQ_WPfhgqXa";
+const BUCKET="eumel-figuren";
+const $=id=>document.getElementById(id);
+let token=null, editions=[], figures=[], selected=null, previewURL=null, busy=false, fileUploaded=null;
+const COLORS={Episch:"#c38aff",Legendär:"#ffd15a",Galaktisch:"#e48aff"};
+function output(id,message,type=""){const node=$(id);node.textContent=message;node.className="status "+type;}
+function n(id,value){$(id).textContent=String(value);}
+function percent(v){return (Number.isFinite(v)?v:0).toLocaleString("de-DE",{maximumFractionDigits:3})+" %";}
+function imageURL(f){return f?.image_url||(f?.image?.startsWith("https://")?f.image:new URL(f?.image==="Pinguin-Eumel.webp"?"Pinguin-Eumel.png":(f?.image||""),location.href).href);}
+async function rpc(name,body={}){
+ const response=await fetch(BASE+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body)});
+ let result;try{result=await response.json();}catch{result=null;}
+ if(!response.ok)throw Error(result?.message||"HTTP "+response.status);
+ return result;
+}
+async function auth(email,password){
+ const res=await fetch(BASE+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({email,password})});
+ const data=await res.json(); if(!res.ok||!data.access_token)throw Error(data.msg||data.message||"Anmeldung fehlgeschlagen.");
+ token=data.access_token;
+ if(await rpc("eumel_is_admin")!==true){token=null;throw Error("Dieses Konto ist nicht als Eumel-Admin freigeschaltet.");}
+}
+async function logout(){
+ const current=token;token=null;
+ if(current)try{await fetch(BASE+"/auth/v1/logout",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+current}});}catch{}
+ editions=[];figures=[];selected=null;clearPreview();$("dashboard").hidden=true;$("logout").hidden=true;$("loginPanel").hidden=false;
+ output("loginStatus","Abgemeldet.","ok");$("password").value="";
+}
+$("loginForm").addEventListener("submit",async e=>{
+ e.preventDefault();$("loginButton").disabled=true;output("loginStatus","Anmeldung läuft …");
+ try{await auth($("email").value.trim(),$("password").value);$("password").value="";await loadCatalog();
+ $("loginPanel").hidden=true;$("dashboard").hidden=false;$("logout").hidden=false;resetEditor();output("dashboardStatus","Angemeldet.","ok");}
+ catch(err){token=null;output("loginStatus",err.message,"error");}
+ finally{$("loginButton").disabled=false;}
+});
+$("logout").addEventListener("click",logout);
+function clearPreview(){if(previewURL){URL.revokeObjectURL(previewURL);previewURL=null;}$("preview").hidden=true;$("preview").removeAttribute("src");}
+function showPreview(src){clearPreview();if(src){$("preview").src=src;$("preview").hidden=false;}}
+function fillSelect(id,items,initial,includeAll=false){
+ const select=$(id);select.replaceChildren();
+ if(includeAll){const op=new Option("Alle Editionen","");select.add(op);}
+ for(const ed of items)select.add(new Option("Edition "+String(ed.id).padStart(3,"0")+" – "+ed.name,String(ed.id)));
+ if([...select.options].some(o=>o.value===String(initial??"")))select.value=String(initial??"");
+}
+async function loadCatalog(){
+ const data=await rpc("eumel_admin_catalog");
+ editions=data.editions||[];figures=data.figures||[];
+ fillSelect("editionFilter",editions,$("editionFilter").value,true);
+ fillSelect("edition",editions,selected?.edition_id||$("edition").value);
+ n("editionCount",editions.length);n("figureCount",figures.length);n("activeCount",figures.filter(f=>f.active&&f.published).length);
+ renderFigures();renderEditions();updateEffective();
+}
+function renderEditions(){
+ const list=$("editionList");list.replaceChildren();
+ for(const ed of editions){const line=document.createElement("div");line.className="row";line.style.padding="8px 0";const caption=document.createElement("span");caption.textContent=String(ed.id).padStart(3,"0")+" · "+ed.name;line.append(caption);list.append(line);}
+}
+function renderFigures(){
+ const list=$("figureList");list.replaceChildren();
+ const filter=$("editionFilter").value;
+ const visible=figures.filter(f=>!filter||String(f.edition_id)===filter);
+ const total=figures.reduce((sum,f)=>sum+(f.active&&f.published?Number(f.chance):0),0);
+ if(!visible.length){const empty=document.createElement("p");empty.className="empty";empty.textContent="Noch keine Eumels vorhanden.";list.append(empty);return;}
+ for(const f of visible){
+  const button=document.createElement("button");button.type="button";button.className="figure"+(selected?.id===f.id?" selected":"");
+  const img=document.createElement("img");img.src=imageURL(f);img.alt="";img.loading="lazy";
+  img.onerror=()=>{if(f.id==="005"&&!img.dataset.retry){img.dataset.retry="1";img.src=BASE_IMAGE_FALLBACK;return;}img.style.visibility="hidden";};
+  const description=document.createElement("span");const name=document.createElement("strong");name.textContent=f.name;
+  const detail=document.createElement("small");detail.textContent="Nr. "+f.id+" · "+(f.published?(f.active?"Aktiv":"Nicht ziehbar"):"Entwurf");
+  const rarity=document.createElement("span");rarity.className="rarity";rarity.style.color=COLORS[f.rarity]||"#fff";rarity.textContent=f.rarity;
+  description.append(name,detail,rarity);
+  const chance=document.createElement("span");chance.className="chance";chance.textContent=f.active&&f.published&&total>0?percent(100*Number(f.chance)/total):"—";
+  button.append(img,description,chance);button.addEventListener("click",()=>editFigure(f));list.append(button);
+ }
+}
+const BASE_IMAGE_FALLBACK="https://eumeltaante1302.github.io/eumel-collection/Pinguin-Eumel.webp";
+function resetEditor(){
+ if(busy)return;selected=null;fileUploaded=null;$("figureForm").reset();$("weight").value="10";$("edition").disabled=false;
+ fillSelect("edition",editions,$("editionFilter").value||editions[0]?.id);$("published").disabled=false;$("editorTitle").textContent="Neuer Eumel";n("editorId","");clearPreview();output("editStatus","");renderFigures();updateEffective();
+}
+function editFigure(f){
+ if(busy)return;selected=f;fileUploaded=null;$("figureForm").reset();n("editorTitle","Eumel bearbeiten");n("editorId","Nr. "+f.id);
+ $("name").value=f.name;$("edition").value=String(f.edition_id);$("edition").disabled=true;$("rarity").value=f.rarity;$("weight").value=f.chance;$("published").checked=f.published;$("published").disabled=f.published;$("active").checked=f.active;showPreview(imageURL(f));output("editStatus","");renderFigures();updateEffective();
+}
+function updateEffective(){
+ let total=figures.filter(f=>f.id!==selected?.id&&f.active&&f.published).reduce((sum,f)=>sum+Number(f.chance),0);
+ let weight=Number($("weight").value);if(!Number.isFinite(weight)||weight<0)weight=0;
+ const active=$("active").checked;
+ if(active)total+=weight;
+ $("effective").textContent=active&&total>0?"Tatsächliche Ziehungswahrscheinlichkeit nach dem Speichern: "+percent(100*weight/total):"Tatsächliche Ziehungswahrscheinlichkeit: 0 %";
+}
+$("file").addEventListener("change",()=>{
+ fileUploaded=null;const file=$("file").files[0];
+ if(!file){showPreview(selected?imageURL(selected):"");return;}
+ if(!["image/png","image/webp","image/jpeg"].includes(file.type)||file.size>8388608){$("file").value="";output("editStatus","Bitte PNG, WebP oder JPG bis 8 MB auswählen.","error");return;}
+ clearPreview();previewURL=URL.createObjectURL(file);$("preview").src=previewURL;$("preview").hidden=false;output("editStatus","");
+});
+async function upload(file){
+ const ext={"image/png":"png","image/webp":"webp","image/jpeg":"jpg"}[file.type];
+ if(!ext||file.size>8388608)throw Error("Bitte PNG, WebP oder JPG bis 8 MB auswählen.");
+ const path=crypto.randomUUID()+"."+ext;
+ const response=await fetch(BASE+"/storage/v1/object/"+BUCKET+"/"+path,{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":file.type,"x-upsert":"false"},body:file});
+ if(!response.ok){let error;try{error=await response.json();}catch{}throw Error(error?.message||"Bild-Upload fehlgeschlagen (HTTP "+response.status+").");}
+ return BASE+"/storage/v1/object/public/"+BUCKET+"/"+path;
+}
+$("figureForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(busy)return;busy=true;$("save").disabled=true;output("editStatus","Wird gespeichert …");
+ try{
+ const active=$("active").checked,published=$("published").checked||active;
+ const weight=Number($("weight").value);
+ if(active&&weight<=0)throw Error("Für Ziehungen muss das Gewicht größer als 0 sein.");
+ const file=$("file").files[0];
+ let image=selected?.image;
+ if(file){if(!fileUploaded){output("editStatus","Bild wird hochgeladen …");fileUploaded=await upload(file);}image=fileUploaded;}
+ if(!image)throw Error("Bitte zuerst ein Bild auswählen.");
+ const id=await rpc("eumel_admin_save_figure",{p_id:selected?.id||null,p_edition_id:Number($("edition").value),p_name:$("name").value.trim(),p_rarity:$("rarity").value,p_chance:weight,p_image:image,p_published:published,p_active:active});
+ await loadCatalog();busy=false;editFigure(figures.find(f=>f.id===id));output("editStatus","Eumel Nr. "+id+" gespeichert.","ok");
+ }catch(err){output("editStatus",err.message,"error");}
+ finally{busy=false;$("save").disabled=false;}
+});
+$("editionForm").addEventListener("submit",async e=>{
+ e.preventDefault();if(busy)return;const button=e.submitter;button.disabled=true;
+ try{await rpc("eumel_admin_save_edition",{p_id:null,p_name:$("editionName").value.trim()});$("editionName").value="";await loadCatalog();output("dashboardStatus","Edition wurde erstellt.","ok");}
+ catch(err){output("dashboardStatus",err.message,"error");}finally{button.disabled=false;}
+});
+$("newFigure").addEventListener("click",()=>{resetEditor();$("editPanel").scrollIntoView({behavior:"smooth",block:"start"});$("name").focus();});
+$("reset").addEventListener("click",resetEditor);
+$("editionFilter").addEventListener("change",renderFigures);
+$("weight").addEventListener("input",updateEffective);
+$("published").addEventListener("change",()=>{if(!$("published").checked)$("active").checked=false;updateEffective();});
+$("active").addEventListener("change",()=>{if($("active").checked)$("published").checked=true;updateEffective();});
+$("refresh").addEventListener("click",async()=>{if(busy)return;try{await loadCatalog();output("dashboardStatus","Aktualisiert.","ok");}catch(err){output("dashboardStatus",err.message,"error");}});
+$("preview").addEventListener("error",()=>{if(selected?.id==="005"&&$("preview").src!==BASE_IMAGE_FALLBACK){$("preview").src=BASE_IMAGE_FALLBACK;return;}$("preview").hidden=true;});
+</script>
+</body>
+</html>
