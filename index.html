@@ -351,7 +351,7 @@ footer {
 <main class="album" id="album">
 
     <div class="profile" id="profile">
-        Sammelalbum von Taante1302
+        Sammelalbum
     </div>
 
     <div class="search">
@@ -403,10 +403,8 @@ footer {
 
     </div>
 
-    <p class="notice">
-        Designvorschau mit Beispieldaten.
-        Die echten Sammlungen werden nach der
-        Datenbankanbindung angezeigt.
+    <p class="notice" id="status" role="status">
+        Gib deinen Twitch-Benutzernamen ein.
     </p>
 
 </main>
@@ -472,13 +470,10 @@ const editions = [
     }
 ];
 
-const demoCollection = {
-    "001": 2,
-    "002": 1,
-    "003": 1,
-    "004": 1,
-    "005": 1
-};
+const SUPABASE_URL = "https://yiujornnzvnwqghgltjr.supabase.co";
+const SUPABASE_KEY = "sb_publishable_OD3pk4TntVB8xy5Z7kjJxQ_WPfhgqXa";
+let collectionData = {};
+let requestNumber = 0;
 
 let currentPage = 0;
 
@@ -494,7 +489,7 @@ function renderAlbum() {
 
     edition.figures.forEach(figure => {
 
-        const count = demoCollection[figure.id] || 0;
+        const count = collectionData[figure.id] || 0;
 
         const sticker = document.createElement("div");
 
@@ -520,6 +515,11 @@ function renderAlbum() {
             img.alt = figure.name;
 
             img.onerror = () => {
+                if (figure.id === "005" && !img.dataset.retried) {
+                    img.dataset.retried = "1";
+                    img.src = "Pinguin-Eumel.webp";
+                    return;
+                }
                 const placeholder =
                     document.createElement("span");
 
@@ -565,15 +565,15 @@ function renderAlbum() {
     const allFigures = editions.flatMap(e => e.figures);
 
     const unique = allFigures.filter(
-        f => (demoCollection[f.id] || 0) > 0
+        f => (collectionData[f.id] || 0) > 0
     ).length;
 
     const total = allFigures.reduce(
-        (sum, f) => sum + (demoCollection[f.id] || 0), 0
+        (sum, f) => sum + (collectionData[f.id] || 0), 0
     );
 
     const editionUnique = edition.figures.filter(
-        f => (demoCollection[f.id] || 0) > 0
+        f => (collectionData[f.id] || 0) > 0
     ).length;
 
     const percent = Math.round(
@@ -611,10 +611,38 @@ function changePage(direction) {
     }
 }
 
-function searchViewer() {
-    alert(
-        "Die Zuschauersuche wird mit der Datenbank aktiviert."
-    );
+async function searchViewer() {
+    const username = el("username").value.trim().replace(/^@/, "");
+    if (!/^[a-zA-Z0-9_]{1,25}$/.test(username)) {
+        el("status").textContent = "Bitte gib einen gültigen Twitch-Benutzernamen ein.";
+        return;
+    }
+    const request = ++requestNumber;
+    const url = new URL(location.href);
+    url.searchParams.set("user", username);
+    history.replaceState(null, "", url);
+    collectionData = {};
+    currentPage = 0;
+    el("profile").textContent = "Sammelalbum von " + username;
+    el("status").textContent = "Sammlung wird geladen …";
+    renderAlbum();
+    try {
+        const response = await fetch(SUPABASE_URL + "/rest/v1/rpc/get_collection", {
+            method: "POST",
+            headers: { "apikey": SUPABASE_KEY, "Content-Type": "application/json" },
+            body: JSON.stringify({ p_username: username })
+        });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        if (request !== requestNumber) return;
+        collectionData = data?.items || {};
+        el("profile").textContent = "Sammelalbum von " + (data?.username || username);
+        el("status").textContent = data ? "Aktuelle Sammlung · Zum Aktualisieren erneut suchen." : "Für diesen Namen wurde noch keine Sammlung gefunden.";
+        renderAlbum();
+    } catch (error) {
+        if (request !== requestNumber) return;
+        el("status").textContent = "Sammlung konnte nicht geladen werden. Bitte erneut versuchen. (" + error.message + ")";
+    }
 }
 
 function showAlbum() {
@@ -646,6 +674,14 @@ for (let i = 0; i < 80; i++) {
 }
 
 renderAlbum();
+el("username").addEventListener("keydown", event => {
+    if (event.key === "Enter") searchViewer();
+});
+const initialUser = new URLSearchParams(location.search).get("user");
+if (initialUser) {
+    el("username").value = initialUser;
+    searchViewer();
+}
 
 </script>
 
