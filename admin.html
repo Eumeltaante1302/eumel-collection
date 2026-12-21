@@ -12,7 +12,7 @@ header{max-width:1220px;margin:auto;padding:32px 24px 20px;display:flex;align-it
 </style>
 </head>
 <body>
-<header><div><h1>Eumel-Verwaltung</h1><p class="eyebrow">Verwaltung 2.0</p></div><div class="row"><a href="./index.html">Zum Sammelalbum</a><button id="logout" hidden>Abmelden</button></div></header>
+<header><div><h1>Eumel-Verwaltung</h1><p class="eyebrow">Verwaltung 2.2</p></div><div class="row"><a href="./index.html">Zum Sammelalbum</a><button id="logout" hidden>Abmelden</button></div></header>
 <main>
 <section class="panel login" id="loginPanel">
 <h2>Anmelden</h2>
@@ -49,7 +49,7 @@ header{max-width:1220px;margin:auto;padding:32px 24px 20px;display:flex;align-it
 <p class="hint">PNG, WebP oder JPG · max. 8 MB. Transparente Grafiken eignen sich am besten.</p>
 <div class="checks"><label class="check"><input id="published" type="checkbox">Im Sammelalbum veröffentlichen</label><label class="check"><input id="active" type="checkbox">Für Ziehungen freigeben</label></div>
 <p class="hint">Entwürfe sind für Zuschauer unsichtbar. Bereits veröffentlichte Eumels bleiben im Album, auch wenn sie nicht mehr gezogen werden können.</p>
-<div class="buttons"><button class="primary" type="submit" id="save">Eumel speichern</button><button type="button" id="reset">Neu beginnen</button></div>
+<div class="buttons"><button class="primary" type="submit" id="save">Eumel speichern</button><button type="button" id="resetFigure">Neu beginnen</button></div>
 <p id="editStatus" class="status" role="status"></p>
 </form>
 </section>
@@ -69,9 +69,37 @@ const BASE="https://yiujornnzvnwqghgltjr.supabase.co", KEY="sb_publishable_OD3pk
 const BUCKET="eumel-figuren";
 const $=id=>document.getElementById(id);
 let editions=[], figures=[], selected=null, previewURL=null, busy=false, fileUploaded=null;
+let activeSession=null, sessionDeadline=0, refreshInProgress=null;
 const client = window.supabase?.createClient(BASE, KEY, {
- auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false }
+ auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
 });
+// Der Zugriffstoken aus der expliziten Anmeldung bleibt nur im Arbeitsspeicher.
+// Der zweite Client benutzt genau diesen Token für Datenbank und Bilder.
+const apiClient = window.supabase?.createClient(BASE, KEY, {
+ accessToken: async () => activeSession ? (await currentSession()).access_token : null
+});
+function rememberSession(session) {
+ if(!session || typeof session.access_token!=="string" ||
+    session.access_token.split(".").length!==3)
+   throw Error("Supabase hat keinen gültigen Anmeldetoken zurückgegeben.");
+ activeSession=session;
+ const lifetime=Number(session.expires_in)||3600;
+ sessionDeadline=performance.now()+Math.max(1,lifetime-45)*1000;
+}
+async function currentSession() {
+ if(!activeSession)throw Error("Bitte zuerst anmelden.");
+ if(performance.now()<sessionDeadline)return activeSession;
+ if(!activeSession.refresh_token)throw Error("Die Anmeldung ist abgelaufen. Bitte erneut anmelden.");
+ if(!refreshInProgress) {
+   refreshInProgress=(async()=>{
+    const {data,error}=await client.auth.refreshSession({refresh_token:activeSession.refresh_token});
+    if(error||!data?.session)throw Error("Anmeldung konnte nicht erneuert werden: "+(error?.message||"Sitzung fehlt"));
+    rememberSession(data.session);
+    return activeSession;
+   })().finally(()=>{refreshInProgress=null;});
+ }
+ return await refreshInProgress;
+}
 if (!client) {
  $("loginStatus").textContent="Die Supabase-Bibliothek konnte nicht geladen werden. Bitte aktualisieren.";
  $("loginButton").disabled=true;
@@ -82,20 +110,22 @@ function n(id,value){$(id).textContent=String(value);}
 function percent(v){return (Number.isFinite(v)?v:0).toLocaleString("de-DE",{maximumFractionDigits:3})+" %";}
 function imageURL(f){return f?.image_url||(f?.image?.startsWith("https://")?f.image:new URL(f?.image==="Pinguin-Eumel.webp"?"Pinguin-Eumel.png":(f?.image||""),location.href).href);}
 async function rpc(name,body={}){
- const {data,error}=await client.rpc(name,body);
+ const {data,error}=await apiClient.rpc(name,body);
  if(error)throw Error(error.message||"Datenbankabfrage fehlgeschlagen.");
  return data;
 }
 async function auth(email,password){
  const {data,error}=await client.auth.signInWithPassword({email,password});
  if(error||!data?.session)throw Error(error?.message||"Anmeldung fehlgeschlagen.");
+ rememberSession(data.session);
  if(await rpc("eumel_is_admin")!==true){
-    await client.auth.signOut({scope:"local"});
+    activeSession=null;await client.auth.signOut({scope:"local"});
     throw Error("Dieses Konto ist nicht als Eumel-Admin freigeschaltet.");
  }
 }
 async function logout(){
  if(busy)return;
+ activeSession=null;sessionDeadline=0;
  try{await client.auth.signOut({scope:"local"});}catch{}
  editions=[];figures=[];selected=null;clearPreview();$("dashboard").hidden=true;$("logout").hidden=true;$("loginPanel").hidden=false;
  output("loginStatus","Abgemeldet.","ok");$("password").value="";
@@ -103,8 +133,10 @@ async function logout(){
 $("loginForm").addEventListener("submit",async e=>{
  e.preventDefault();$("loginButton").disabled=true;output("loginStatus","Anmeldung läuft …");
  try{await auth($("email").value.trim(),$("password").value);$("password").value="";await loadCatalog();
- $("loginPanel").hidden=true;$("dashboard").hidden=false;$("logout").hidden=false;resetEditor();output("dashboardStatus","Angemeldet.","ok");}
- catch(err){try{await client.auth.signOut({scope:"local"});}catch{}output("loginStatus",err.message,"error");}
+ resetEditor();$("loginPanel").hidden=true;$("dashboard").hidden=false;$("logout").hidden=false;output("dashboardStatus","Angemeldet.","ok");}
+ catch(err){activeSession=null;sessionDeadline=0;try{await client.auth.signOut({scope:"local"});}catch{}
+ $("dashboard").hidden=true;$("logout").hidden=true;$("loginPanel").hidden=false;
+ output("loginStatus",err.message,"error");}
  finally{$("loginButton").disabled=false;}
 });
 $("logout").addEventListener("click",logout);
@@ -148,11 +180,11 @@ function renderFigures(){
 }
 const BASE_IMAGE_FALLBACK="https://eumeltaante1302.github.io/eumel-collection/Pinguin-Eumel.webp";
 function resetEditor(){
- if(busy)return;selected=null;fileUploaded=null;$("figureForm").reset();$("weight").value="10";$("edition").disabled=false;
+ if(busy)return;selected=null;fileUploaded=null;HTMLFormElement.prototype.reset.call($("figureForm"));$("weight").value="10";$("edition").disabled=false;
  fillSelect("edition",editions,$("editionFilter").value||editions[0]?.id);$("published").disabled=false;$("editorTitle").textContent="Neuer Eumel";n("editorId","");clearPreview();output("editStatus","");renderFigures();updateEffective();
 }
 function editFigure(f){
- if(busy)return;selected=f;fileUploaded=null;$("figureForm").reset();n("editorTitle","Eumel bearbeiten");n("editorId","Nr. "+f.id);
+ if(busy)return;selected=f;fileUploaded=null;HTMLFormElement.prototype.reset.call($("figureForm"));n("editorTitle","Eumel bearbeiten");n("editorId","Nr. "+f.id);
  $("name").value=f.name;$("edition").value=String(f.edition_id);$("edition").disabled=true;$("rarity").value=f.rarity;$("weight").value=f.chance;$("published").checked=f.published;$("published").disabled=f.published;$("active").checked=f.active;showPreview(imageURL(f));output("editStatus","");renderFigures();updateEffective();
 }
 function updateEffective(){
@@ -171,19 +203,28 @@ $("file").addEventListener("change",()=>{
 async function upload(file){
  const ext={"image/png":"png","image/webp":"webp","image/jpeg":"jpg"}[file.type];
  if(!ext||file.size>8388608)throw Error("Bitte PNG, WebP oder JPG bis 8 MB auswählen.");
- // Supabase Auth verwaltet und erneuert das Benutzer-JWT.
- const {data:sessionData,error:sessionError}=await client.auth.getSession();
- if(sessionError||!sessionData.session)throw Error("Deine Anmeldung ist abgelaufen. Bitte erneut anmelden.");
- const {data:userData,error:userError}=await client.auth.getUser();
- if(userError||!userData.user)throw Error("Anmeldung konnte nicht bestätigt werden. Bitte erneut anmelden.");
+ // Eine echte Benutzeranmeldung ist auch vor dem Upload erforderlich.
+ const session=await currentSession();
+ const {data:userData,error:userError}=await client.auth.getUser(session.access_token);
+ if(userError||!userData.user)throw Error("Anmeldung konnte nicht bestätigt werden: "+(userError?.message||"Benutzer fehlt"));
  if(await rpc("eumel_is_admin")!==true)throw Error("Dieses Konto hat keine Admin-Rechte.");
  const path=crypto.randomUUID()+"."+ext;
- const bucket=client.storage.from(BUCKET);
- const {data,error}=await bucket.upload(path,file,{
+ const bucket=apiClient.storage.from(BUCKET);
+ let {data,error}=await bucket.upload(path,file,{
     contentType:file.type,
     upsert:false,
     cacheControl:"3600"
  });
+ // Bei einem expliziten JWS-Formatfehler kann ein signierter Upload
+ // den direkten Upload ersetzen; er benötigt dieselben Admin-Rechte.
+ if(error && /Invalid Compact JWS/i.test(error.message||"")) {
+    const signed=await bucket.createSignedUploadUrl(path,{upsert:false});
+    if(signed.error||!signed.data?.token)
+       throw Error("Signierter Bild-Upload konnte nicht vorbereitet werden: "+(signed.error?.message||"Kein Upload-Token"));
+    ({data,error}=await bucket.uploadToSignedUrl(path,signed.data.token,file,{
+       contentType:file.type,upsert:false,cacheControl:"3600"
+    }));
+ }
  if(error){
     const status=error.statusCode||error.status||"";
     throw Error("Bild-Upload fehlgeschlagen"+(status?" (HTTP "+status+")":"")+": "+(error.message||"Unbekannter Fehler"));
@@ -214,7 +255,7 @@ $("editionForm").addEventListener("submit",async e=>{
  catch(err){output("dashboardStatus",err.message,"error");}finally{button.disabled=false;}
 });
 $("newFigure").addEventListener("click",()=>{resetEditor();$("editPanel").scrollIntoView({behavior:"smooth",block:"start"});$("name").focus();});
-$("reset").addEventListener("click",resetEditor);
+$("resetFigure").addEventListener("click",resetEditor);
 $("editionFilter").addEventListener("change",renderFigures);
 $("weight").addEventListener("input",updateEffective);
 $("published").addEventListener("change",()=>{if(!$("published").checked)$("active").checked=false;updateEffective();});
