@@ -12,7 +12,7 @@ header{max-width:1220px;margin:auto;padding:32px 24px 20px;display:flex;align-it
 </style>
 </head>
 <body>
-<header><div><h1>Eumel-Verwaltung</h1></div><div class="row"><a href="./index.html">Zum Sammelalbum</a><button id="logout" hidden>Abmelden</button></div></header>
+<header><div><h1>Eumel-Verwaltung</h1><p class="eyebrow">Verwaltung 2.0</p></div><div class="row"><a href="./index.html">Zum Sammelalbum</a><button id="logout" hidden>Abmelden</button></div></header>
 <main>
 <section class="panel login" id="loginPanel">
 <h2>Anmelden</h2>
@@ -62,32 +62,41 @@ header{max-width:1220px;margin:auto;padding:32px 24px 20px;display:flex;align-it
 <p id="dashboardStatus" class="status" role="status"></p>
 </section>
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 "use strict";
 const BASE="https://yiujornnzvnwqghgltjr.supabase.co", KEY="sb_publishable_OD3pk4TntVB8xy5Z7kjJxQ_WPfhgqXa";
 const BUCKET="eumel-figuren";
 const $=id=>document.getElementById(id);
-let token=null, editions=[], figures=[], selected=null, previewURL=null, busy=false, fileUploaded=null;
+let editions=[], figures=[], selected=null, previewURL=null, busy=false, fileUploaded=null;
+const client = window.supabase?.createClient(BASE, KEY, {
+ auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false }
+});
+if (!client) {
+ $("loginStatus").textContent="Die Supabase-Bibliothek konnte nicht geladen werden. Bitte aktualisieren.";
+ $("loginButton").disabled=true;
+}
 const COLORS={Episch:"#c38aff",Legendär:"#ffd15a",Galaktisch:"#e48aff"};
 function output(id,message,type=""){const node=$(id);node.textContent=message;node.className="status "+type;}
 function n(id,value){$(id).textContent=String(value);}
 function percent(v){return (Number.isFinite(v)?v:0).toLocaleString("de-DE",{maximumFractionDigits:3})+" %";}
 function imageURL(f){return f?.image_url||(f?.image?.startsWith("https://")?f.image:new URL(f?.image==="Pinguin-Eumel.webp"?"Pinguin-Eumel.png":(f?.image||""),location.href).href);}
 async function rpc(name,body={}){
- const response=await fetch(BASE+"/rest/v1/rpc/"+name,{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body)});
- let result;try{result=await response.json();}catch{result=null;}
- if(!response.ok)throw Error(result?.message||"HTTP "+response.status);
- return result;
+ const {data,error}=await client.rpc(name,body);
+ if(error)throw Error(error.message||"Datenbankabfrage fehlgeschlagen.");
+ return data;
 }
 async function auth(email,password){
- const res=await fetch(BASE+"/auth/v1/token?grant_type=password",{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify({email,password})});
- const data=await res.json(); if(!res.ok||!data.access_token)throw Error(data.msg||data.message||"Anmeldung fehlgeschlagen.");
- token=data.access_token;
- if(await rpc("eumel_is_admin")!==true){token=null;throw Error("Dieses Konto ist nicht als Eumel-Admin freigeschaltet.");}
+ const {data,error}=await client.auth.signInWithPassword({email,password});
+ if(error||!data?.session)throw Error(error?.message||"Anmeldung fehlgeschlagen.");
+ if(await rpc("eumel_is_admin")!==true){
+    await client.auth.signOut({scope:"local"});
+    throw Error("Dieses Konto ist nicht als Eumel-Admin freigeschaltet.");
+ }
 }
 async function logout(){
- const current=token;token=null;
- if(current)try{await fetch(BASE+"/auth/v1/logout",{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+current}});}catch{}
+ if(busy)return;
+ try{await client.auth.signOut({scope:"local"});}catch{}
  editions=[];figures=[];selected=null;clearPreview();$("dashboard").hidden=true;$("logout").hidden=true;$("loginPanel").hidden=false;
  output("loginStatus","Abgemeldet.","ok");$("password").value="";
 }
@@ -95,7 +104,7 @@ $("loginForm").addEventListener("submit",async e=>{
  e.preventDefault();$("loginButton").disabled=true;output("loginStatus","Anmeldung läuft …");
  try{await auth($("email").value.trim(),$("password").value);$("password").value="";await loadCatalog();
  $("loginPanel").hidden=true;$("dashboard").hidden=false;$("logout").hidden=false;resetEditor();output("dashboardStatus","Angemeldet.","ok");}
- catch(err){token=null;output("loginStatus",err.message,"error");}
+ catch(err){try{await client.auth.signOut({scope:"local"});}catch{}output("loginStatus",err.message,"error");}
  finally{$("loginButton").disabled=false;}
 });
 $("logout").addEventListener("click",logout);
@@ -162,10 +171,26 @@ $("file").addEventListener("change",()=>{
 async function upload(file){
  const ext={"image/png":"png","image/webp":"webp","image/jpeg":"jpg"}[file.type];
  if(!ext||file.size>8388608)throw Error("Bitte PNG, WebP oder JPG bis 8 MB auswählen.");
+ // Supabase Auth verwaltet und erneuert das Benutzer-JWT.
+ const {data:sessionData,error:sessionError}=await client.auth.getSession();
+ if(sessionError||!sessionData.session)throw Error("Deine Anmeldung ist abgelaufen. Bitte erneut anmelden.");
+ const {data:userData,error:userError}=await client.auth.getUser();
+ if(userError||!userData.user)throw Error("Anmeldung konnte nicht bestätigt werden. Bitte erneut anmelden.");
+ if(await rpc("eumel_is_admin")!==true)throw Error("Dieses Konto hat keine Admin-Rechte.");
  const path=crypto.randomUUID()+"."+ext;
- const response=await fetch(BASE+"/storage/v1/object/"+BUCKET+"/"+path,{method:"POST",headers:{apikey:KEY,Authorization:"Bearer "+token,"Content-Type":file.type,"x-upsert":"false"},body:file});
- if(!response.ok){let error;try{error=await response.json();}catch{}throw Error(error?.message||"Bild-Upload fehlgeschlagen (HTTP "+response.status+").");}
- return BASE+"/storage/v1/object/public/"+BUCKET+"/"+path;
+ const bucket=client.storage.from(BUCKET);
+ const {data,error}=await bucket.upload(path,file,{
+    contentType:file.type,
+    upsert:false,
+    cacheControl:"3600"
+ });
+ if(error){
+    const status=error.statusCode||error.status||"";
+    throw Error("Bild-Upload fehlgeschlagen"+(status?" (HTTP "+status+")":"")+": "+(error.message||"Unbekannter Fehler"));
+ }
+ const {data:publicData}=bucket.getPublicUrl(data?.path||path);
+ if(!publicData?.publicUrl)throw Error("Keine öffentliche Bild-URL erhalten.");
+ return publicData.publicUrl;
 }
 $("figureForm").addEventListener("submit",async e=>{
  e.preventDefault();if(busy)return;busy=true;$("save").disabled=true;output("editStatus","Wird gespeichert …");
@@ -177,6 +202,7 @@ $("figureForm").addEventListener("submit",async e=>{
  let image=selected?.image;
  if(file){if(!fileUploaded){output("editStatus","Bild wird hochgeladen …");fileUploaded=await upload(file);}image=fileUploaded;}
  if(!image)throw Error("Bitte zuerst ein Bild auswählen.");
+ output("editStatus","Bild bereit. Figur wird gespeichert …");
  const id=await rpc("eumel_admin_save_figure",{p_id:selected?.id||null,p_edition_id:Number($("edition").value),p_name:$("name").value.trim(),p_rarity:$("rarity").value,p_chance:weight,p_image:image,p_published:published,p_active:active});
  await loadCatalog();busy=false;editFigure(figures.find(f=>f.id===id));output("editStatus","Eumel Nr. "+id+" gespeichert.","ok");
  }catch(err){output("editStatus",err.message,"error");}
