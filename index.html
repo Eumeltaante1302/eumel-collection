@@ -474,53 +474,8 @@ footer {
 
 <script>
 
-const editions = [
-    {
-        title: "Edition 001 – Original Collection",
-        figures: [
-            {
-                id: "001",
-                name: "Fußball-Eumel",
-                rarity: "Episch",
-                color: "#c38aff",
-                image: "Fussball-Eumel.png",
-                emoji: "⚽"
-            },
-            {
-                id: "002",
-                name: "Katzen-Eumel",
-                rarity: "Episch",
-                color: "#c38aff",
-                image: "Katzen-Eumel.png",
-                emoji: "🐱"
-            },
-            {
-                id: "003",
-                name: "Fisch-Eumel",
-                rarity: "Legendär",
-                color: "#ffd15a",
-                image: "Fisch-Eumel.png",
-                emoji: "🐟"
-            },
-            {
-                id: "004",
-                name: "Prinzessinnen-Eumel",
-                rarity: "Legendär",
-                color: "#ffd15a",
-                image: "Prinzessinnen-Eumel.png",
-                emoji: "👑"
-            },
-            {
-                id: "005",
-                name: "Pinguin-Eumel",
-                rarity: "Galaktisch",
-                color: "#e48aff",
-                image: "Pinguin-Eumel.png",
-                emoji: "🐧"
-            }
-        ]
-    }
-];
+let editions = [];
+const RARITY_COLORS = { Episch: "#c38aff", "Legendär": "#ffd15a", Galaktisch: "#e48aff" };
 
 const SUPABASE_URL = "https://yiujornnzvnwqghgltjr.supabase.co";
 const SUPABASE_KEY = "sb_publishable_OD3pk4TntVB8xy5Z7kjJxQ_WPfhgqXa";
@@ -531,10 +486,43 @@ let currentPage = 0;
 
 const el = id => document.getElementById(id);
 
+async function loadCatalog() {
+    const response = await fetch(SUPABASE_URL + "/rest/v1/rpc/get_eumel_catalog", {
+        method: "POST",
+        headers: {apikey: SUPABASE_KEY, "Content-Type": "application/json"},
+        body: "{}",
+        cache: "no-store"
+    });
+    if (!response.ok) throw new Error("Katalog konnte nicht geladen werden (HTTP " + response.status + ")");
+    const data = await response.json();
+    if (!Array.isArray(data)) throw new Error("Ungültiger Eumel-Katalog");
+    editions = data.map(e => ({
+        title: "Edition " + String(e.id).padStart(3,"0") + " – " + e.name,
+        figures: (e.figures || []).map(f => ({
+            id: String(f.id), name: f.name, rarity: f.rarity,
+            color: RARITY_COLORS[f.rarity] || "#f5ce75",
+            image: f.image, emoji: "✦"
+        }))
+    }));
+    if (currentPage >= editions.length) currentPage = Math.max(0, editions.length - 1);
+}
+
+
 function renderAlbum() {
 
     const edition = editions[currentPage];
 
+    if (!edition) {
+        el("editionTitle").textContent = "Noch keine Editionen verfügbar";
+        el("collection").replaceChildren();
+        el("pageNumber").textContent = "—";
+        el("previous").disabled = true;
+        el("next").disabled = true;
+        el("progressText").textContent = "";
+        el("progressFill").style.width = "0%";
+        for (const id of ["total","unique","duplicates"]) el(id).textContent = "0";
+        return;
+    }
     el("editionTitle").textContent = edition.title;
 
     el("collection").innerHTML = "";
@@ -604,11 +592,16 @@ function renderAlbum() {
 
         sticker.appendChild(circle);
 
-        sticker.insertAdjacentHTML("beforeend", `
-            <div class="number">NR. ${figure.id}</div>
-            <div class="figure-name">${figure.name}</div>
-            <div class="rarity">${figure.rarity}</div>
-        `);
+        for (const [css, value] of [
+            ["number", "NR. " + figure.id],
+            ["figure-name", figure.name],
+            ["rarity", figure.rarity]
+        ]) {
+            const label = document.createElement("div");
+            label.className = css;
+            label.textContent = value;
+            sticker.appendChild(label);
+        }
 
         el("collection").appendChild(sticker);
 
@@ -629,7 +622,7 @@ function renderAlbum() {
     ).length;
 
     const percent = Math.round(
-        editionUnique / edition.figures.length * 100
+        edition.figures.length ? editionUnique / edition.figures.length * 100 : 0
     );
 
     el("progressText").textContent =
@@ -679,6 +672,8 @@ async function searchViewer() {
     el("status").textContent = "Sammlung wird geladen …";
     renderAlbum();
     try {
+        await loadCatalog();
+        if (request !== requestNumber) return;
         const response = await fetch(SUPABASE_URL + "/rest/v1/rpc/get_collection", {
             method: "POST",
             headers: { "apikey": SUPABASE_KEY, "Content-Type": "application/json" },
@@ -808,7 +803,9 @@ for (let i = 0; i < 80; i++) {
     el("stars").appendChild(star);
 }
 
-renderAlbum();
+el("editionTitle").textContent = "Eumels werden geladen …";
+el("previous").disabled = true;
+el("next").disabled = true;
 el("username").addEventListener("keydown", event => {
     if (event.key === "Enter") searchViewer();
 });
@@ -816,6 +813,11 @@ const initialUser = new URLSearchParams(location.search).get("user");
 if (initialUser) {
     el("username").value = initialUser;
     searchViewer();
+} else {
+    loadCatalog().then(renderAlbum).catch(error => {
+        el("status").textContent = error.message + " · Bitte Seite erneut laden.";
+        el("editionTitle").textContent = "Katalog konnte nicht geladen werden";
+    });
 }
 if (new URLSearchParams(location.search).get("view") === "ranking") {
     showRanking();
