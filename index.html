@@ -317,6 +317,57 @@ footer {
     }
 }
 
+
+/* Rangliste */
+.ranking-list {
+    max-width: 760px;
+    margin: 25px auto;
+    text-align: left;
+}
+.ranking-row {
+    display: grid;
+    grid-template-columns: 58px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 14px;
+    padding: 14px 10px;
+    border-bottom: 1px solid #795b39;
+}
+.ranking-place {
+    font-size: 22px;
+    color: var(--gold);
+    font-weight: bold;
+    text-align: center;
+}
+.ranking-profile {
+    text-align: left;
+    padding: 7px 10px;
+    border: 0;
+    background: transparent;
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+.ranking-count {
+    color: var(--gold);
+    font-weight: bold;
+    text-align: right;
+}
+.ranking-count small {
+    display: block;
+    font-weight: normal;
+    color: #bda9ce;
+    font-size: 12px;
+}
+@media (max-width: 500px) {
+    .ranking-row {
+        grid-template-columns: 35px minmax(0, 1fr) 92px;
+        gap: 6px;
+        padding: 10px 0;
+    }
+    .ranking-place { font-size: 17px; }
+    .ranking-profile { font-size: 13px; padding: 6px; }
+    .ranking-count { font-size: 13px; }
+}
+
 </style>
 </head>
 
@@ -410,10 +461,11 @@ footer {
 </main>
 
 <section class="album" id="ranking" hidden>
-    <h2 class="edition">Sammler-Rangliste</h2>
-
-    <p>Die Rangliste wird nach der Verbindung
-       mit der Datenbank freigeschaltet.</p>
+    <h2 class="edition">Sammler-Rangliste · Top 50</h2>
+    <p class="notice">Die meisten unterschiedlichen Eumels gewinnen. Bei Gleichstand zählt die Gesamtanzahl.</p>
+    <p class="notice" id="rankingStatus" role="status">Die Rangliste wird geladen …</p>
+    <div id="rankingList" class="ranking-list"></div>
+    <button id="rankingRefresh" onclick="loadRanking()">Aktualisieren</button>
 </section>
 
 <footer>
@@ -645,18 +697,101 @@ async function searchViewer() {
     }
 }
 
+function setRankingView(active) {
+    const url = new URL(location.href);
+    if (active) url.searchParams.set("view", "ranking");
+    else url.searchParams.delete("view");
+    history.replaceState(null, "", url);
+}
+
 function showAlbum() {
     el("album").hidden = false;
     el("ranking").hidden = true;
     el("albumButton").classList.add("active");
     el("rankingButton").classList.remove("active");
+    setRankingView(false);
+}
+
+let rankingRequest = 0;
+
+async function loadRanking() {
+    const request = ++rankingRequest;
+    const status = el("rankingStatus");
+    const list = el("rankingList");
+    const refresh = el("rankingRefresh");
+
+    status.textContent = "Die Rangliste wird geladen …";
+    refresh.disabled = true;
+
+    try {
+        const response = await fetch(
+            SUPABASE_URL + "/rest/v1/rpc/get_eumel_ranking",
+            {
+                method: "POST",
+                headers: {
+                    apikey: SUPABASE_KEY,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({})
+            }
+        );
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const data = await response.json();
+        if (request !== rankingRequest) return;
+        if (!Array.isArray(data)) throw new Error("Ungültige Daten");
+
+        list.replaceChildren();
+        const medals = ["🥇", "🥈", "🥉"];
+
+        for (const player of data) {
+            const row = document.createElement("div");
+            row.className = "ranking-row";
+
+            const place = document.createElement("span");
+            place.className = "ranking-place";
+            place.textContent = medals[Number(player.platz) - 1] || String(player.platz) + ".";
+
+            const name = document.createElement("button");
+            name.type = "button";
+            name.className = "ranking-profile";
+            name.textContent = player.username;
+            name.title = "Sammelalbum öffnen";
+            name.addEventListener("click", () => {
+                el("username").value = player.username;
+                showAlbum();
+                searchViewer();
+            });
+
+            const count = document.createElement("div");
+            count.className = "ranking-count";
+            count.textContent = Number(player.einzigartig) + " einzigartig";
+
+            const subtitle = document.createElement("small");
+            subtitle.textContent = Number(player.gesammelt) + " insgesamt";
+            count.appendChild(subtitle);
+
+            row.append(place, name, count);
+            list.appendChild(row);
+        }
+        status.textContent = data.length
+            ? "Aktuelle Rangliste · Klicke auf einen Namen, um das Sammelalbum zu öffnen."
+            : "Noch keine Sammler in der Rangliste.";
+    } catch (error) {
+        if (request === rankingRequest) {
+            status.textContent = "Die Rangliste konnte nicht geladen werden. Bitte erneut versuchen.";
+        }
+    } finally {
+        if (request === rankingRequest) refresh.disabled = false;
+    }
 }
 
 function showRanking() {
     el("album").hidden = true;
     el("ranking").hidden = false;
-    el("rankingButton").classList.add("active");
     el("albumButton").classList.remove("active");
+    el("rankingButton").classList.add("active");
+    setRankingView(true);
+    loadRanking();
 }
 
 for (let i = 0; i < 80; i++) {
@@ -681,6 +816,9 @@ const initialUser = new URLSearchParams(location.search).get("user");
 if (initialUser) {
     el("username").value = initialUser;
     searchViewer();
+}
+if (new URLSearchParams(location.search).get("view") === "ranking") {
+    showRanking();
 }
 
 </script>
